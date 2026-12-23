@@ -30,8 +30,12 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
-    supabase.auth.getSession().then(({ data }) => { setSession(data.session); loadProfile(data.session); });
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {});
+    const stuck = setTimeout(() => setLoading(false), 8000);
+    supabase.auth.getSession()
+      .then(({ data }) => { setSession(data.session); loadProfile(data.session); })
+      .catch(() => setLoading(false))
+      .finally(() => clearTimeout(stuck));
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s);
       if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED") loadProfile(s);
