@@ -4,5 +4,6 @@ out
 .env*.local
 *.tsbuildinfo
 next-env.d.ts
-.netlify
 .vercel
+.netlify
+public/icon-*.png

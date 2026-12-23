@@ -1,34 +1,40 @@
 "use client";
 
 import { useState } from "react";
-import { login } from "@/lib/auth";
+import { supabase } from "@/lib/supabase";
 
-export default function Login({ onDone }: { onDone: () => void }) {
+export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setErr("");
+    setBusy(true);
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+    setBusy(false);
+    if (error) setErr(error.message === "Invalid login credentials" ? "Wrong email or password." : error.message);
+  }
 
   return (
     <div className="login">
-      <form
-        className="card"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (login(email, password)) onDone();
-          else setErr("Wrong email or password.");
-        }}
-      >
+      <form className="card" onSubmit={submit}>
         <img className="logo" src="/icon-192.png" alt="" />
-        <h1>Task Report</h1>
-        <p className="sub muted">Web Soft BD developer team</p>
+        <h1>Movement Register</h1>
+        <p className="sub muted">Web Soft BD</p>
         <label className="f">Email</label>
         <input className="input" type="email" autoComplete="username" value={email}
-          onChange={(e) => setEmail(e.target.value)} placeholder="task@wsb.net" required />
+          onChange={(e) => setEmail(e.target.value)} required />
         <label className="f">Password</label>
         <input className="input" type="password" autoComplete="current-password" value={password}
           onChange={(e) => setPassword(e.target.value)} required />
         {err && <div className="msg err">{err}</div>}
-        <button className="btn" type="submit">Login</button>
+        <button className="btn" disabled={busy}>{busy ? "Signing in..." : "Login"}</button>
+        <p className="muted" style={{ textAlign: "center", marginTop: 14 }}>
+          No account or forgot password? Ask the admin.
+        </p>
       </form>
     </div>
   );

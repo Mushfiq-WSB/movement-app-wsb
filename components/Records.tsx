@@ -1,121 +1,137 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { supabase, type Report } from "@/lib/supabase";
-import { monthRange, thisMonth, prettyDate, monthLabel, daysBetween } from "@/lib/dates";
-import { downloadMonthlyReport } from "@/lib/exportExcel";
-import { useDevelopers } from "./useDevelopers";
+import { supabase, type Profile, type Movement } from "@/lib/supabase";
+import { monthRange, thisMonth, prettyDate, monthLabel, prettyTime, weekday } from "@/lib/dates";
+import { downloadMonthlyExcel } from "@/lib/excel";
+import PrintRegister from "./PrintRegister";
 
-export default function Records({ onEdit }: { onEdit: (name: string, date: string) => void }) {
-  const { developers } = useDevelopers();
+export default function Records({
+  mode, profile, onEdit,
+}: { mode: "mine" | "all"; profile: Profile; onEdit: (m: Movement) => void }) {
   const [month, setMonth] = useState(thisMonth());
   const [who, setWho] = useState("");
-  const [rows, setRows] = useState<Report[]>([]);
+  const [people, setPeople] = useState<Profile[]>([]);
+  const [rows, setRows] = useState<Movement[]>([]);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
-
   const { first, last } = monthRange(month);
+  const isAdmin = profile.role === "admin";
+
+  useEffect(() => {
+    if (mode !== "all") return;
+    supabase.from("profiles").select("*").order("full_name").then(({ data }) => setPeople((data as Profile[]) || []));
+  }, [mode]);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const { data, error } = await supabase
-      .from("wsb_task_reports")
-      .select("*")
-      .gte("report_date", first)
-      .lte("report_date", last)
-      .order("report_date", { ascending: false })
-      .order("developer_name", { ascending: true });
+    let q = supabase.from("movements").select("*")
+      .gte("movement_date", first).lte("movement_date", last)
+      .order("movement_date", { ascending: false }).order("created_at", { ascending: false });
+    if (mode === "mine") q = q.eq("user_id", profile.id);
+    else if (who) q = q.eq("user_id", who);
+    const { data, error } = await q;
     if (error) setErr(error.message);
-    else { setErr(""); setRows(data || []); }
+    else { setErr(""); setRows((data as Movement[]) || []); }
     setLoading(false);
-  }, [first, last]);
+  }, [first, last, mode, who, profile.id]);
 
   useEffect(() => { load(); }, [load]);
 
-  const shown = useMemo(() => (who ? rows.filter((r) => r.developer_name === who) : rows), [rows, who]);
   const groups = useMemo(() => {
-    const m = new Map<string, Report[]>();
-    for (const r of shown) m.set(r.report_date, [...(m.get(r.report_date) || []), r]);
+    const m = new Map<string, Movement[]>();
+    for (const r of rows) m.set(r.movement_date, [...(m.get(r.movement_date) || []), r]);
     return Array.from(m.entries());
-  }, [shown]);
+  }, [rows]);
 
-  const days = daysBetween(first, last).length;
-  const count = (s: string) => shown.filter((r) => r.status === s).length;
+  const typeCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of rows) m.set(r.movement_type, (m.get(r.movement_type) || 0) + 1);
+    return Array.from(m.entries()).sort((a, b) => b[1] - a[1]);
+  }, [rows]);
 
-  async function remove(r: Report) {
-    if (!confirm(`Delete ${r.developer_name}'s report for ${prettyDate(r.report_date)}?`)) return;
-    const { error } = await supabase.from("wsb_task_reports").delete().eq("id", r.id);
-    if (error) alert(error.message);
-    else load();
+  const label = mode === "mine"
+    ? profile.full_name || "Me"
+    : who ? people.find((p) => p.id === who)?.full_name || "Staff" : "All_Staff";
+
+  async function remove(r: Movement) {
+    if (!confirm(`Delete the ${r.movement_type} entry of ${prettyDate(r.movement_date)}?`)) return;
+    const { error } = await supabase.from("movements").delete().eq("id", r.id);
+    if (error) alert(error.message); else load();
   }
 
-  function download() {
-    const names = developers.filter((d) => d.active).map((d) => d.name);
-    const pick = who ? rows.filter((r) => r.developer_name === who) : rows;
-    const f = downloadMonthlyReport(month, pick, who ? [who] : names);
-    setNote(`Downloaded ${f}`);
-  }
+  const canChange = (r: Movement) => r.user_id === profile.id || isAdmin;
 
   return (
     <div className="page">
-      <div className="card">
+      <div className="card no-print">
         <div className="row">
           <div>
             <label className="f">Month</label>
-            <input className="input" type="month" value={month} max={thisMonth()} onChange={(e) => setMonth(e.target.value || thisMonth())} />
+            <input className="input" type="month" value={month} onChange={(e) => setMonth(e.target.value || thisMonth())} />
           </div>
-          <div>
-            <label className="f">Developer</label>
-            <select className="input" value={who} onChange={(e) => setWho(e.target.value)}>
-              <option value="">All</option>
-              {developers.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
-            </select>
-          </div>
+          {mode === "all" && (
+            <div>
+              <label className="f">Staff</label>
+              <select className="input" value={who} onChange={(e) => setWho(e.target.value)}>
+                <option value="">Everyone</option>
+                {people.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}
+              </select>
+            </div>
+          )}
         </div>
-        <p className="muted" style={{ margin: "10px 0" }}>
-          {monthLabel(month)}: {prettyDate(first)} to {prettyDate(last)} ({days} days)
-        </p>
         <div className="stats">
-          <div className="stat"><b>{shown.length}</b><span>Entries</span></div>
-          <div className="stat"><b>{count("Office")}</b><span>Office</span></div>
-          <div className="stat"><b>{count("Work From Home")}</b><span>WFH</span></div>
-          <div className="stat"><b>{count("Visit")}</b><span>Visit</span></div>
-          <div className="stat"><b>{count("Late Office")}</b><span>Late</span></div>
-          <div className="stat"><b>{count("Leave")}</b><span>Leave</span></div>
+          <div className="stat"><b>{rows.length}</b><span>Entries</span></div>
+          {typeCounts.slice(0, 5).map(([t, n]) => <div className="stat" key={t}><b>{n}</b><span>{t}</span></div>)}
         </div>
-        <button className="btn green" onClick={download} disabled={loading}>
-          ⬇ Download Excel ({monthLabel(month)}{who ? `, ${who}` : ""})
-        </button>
+        <div className="btnrow">
+          <button type="button" className="btn green" disabled={loading}
+            onClick={() => setNote(`Downloaded ${downloadMonthlyExcel(month, rows, label)}`)}>⬇ Excel</button>
+          <button type="button" className="btn" disabled={loading} onClick={() => window.print()}>🖨 PDF / Print</button>
+        </div>
+        <p className="muted" style={{ margin: "8px 0 0" }}>
+          {monthLabel(month)} report. For PDF choose <b>Save as PDF</b> in the print screen.
+        </p>
         {note && <div className="msg ok">{note}</div>}
       </div>
 
-      <div className="card">
+      <div className="card no-print">
         <h2>Entries</h2>
         {err && <div className="msg err">{err}</div>}
         {loading && <p className="muted">Loading...</p>}
-        {!loading && !shown.length && <p className="muted">No entries for this month yet.</p>}
+        {!loading && !rows.length && <p className="muted">No movement entries in {monthLabel(month)}.</p>}
         {groups.map(([d, list]) => (
           <div key={d}>
-            <div className="daygroup">{prettyDate(d)}</div>
+            <div className="daygroup">{weekday(d)}, {prettyDate(d)}</div>
             {list.map((r) => (
               <div className="entry" key={r.id}>
                 <div className="head">
-                  <span className="name">{r.developer_name}</span>
-                  <span className={`badge ${r.status.replace(/ /g, "-")}`}>{r.status}</span>
+                  <div>
+                    {mode === "all" && <div className="name">{r.full_name}</div>}
+                    {mode === "all" && <div className="sub">{r.designation}</div>}
+                    {mode === "mine" && <div className="name">{r.place || r.movement_type}</div>}
+                  </div>
+                  <span className="badge">{r.movement_type}</span>
                 </div>
-                {r.reason && (<><div className="lbl">Reason / note</div><div className="text">{r.reason}</div></>)}
-                {r.tasks && (<><div className="lbl">Tasks</div><div className="text">{r.tasks}</div></>)}
-                {r.late_work && <div className="late">🌙 Late work: {r.late_work_note}</div>}
-                <div className="actions">
-                  <button onClick={() => onEdit(r.developer_name, r.report_date)}>Edit</button>
-                  <button onClick={() => remove(r)} style={{ color: "var(--bad)" }}>Delete</button>
+                <div className="text">{r.purpose}</div>
+                <div className="meta">
+                  {mode === "all" && r.place && <span>📍 {r.place}</span>}
+                  {(r.out_time || r.return_time) && <span>🕘 {prettyTime(r.out_time) || "?"} → {prettyTime(r.return_time) || "?"}</span>}
+                  {r.remarks && <span>📝 {r.remarks}</span>}
                 </div>
+                {canChange(r) && (
+                  <div className="actions">
+                    <button onClick={() => onEdit(r)}>Edit</button>
+                    <button onClick={() => remove(r)} style={{ color: "var(--bad)" }}>Delete</button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
         ))}
       </div>
+      <PrintRegister month={month} rows={rows} />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-/** Static export: the whole app is frontend-only, deploys on Vercel or Netlify as-is. */
+/** Static export: frontend-only, deploys on Vercel as-is. */
 const nextConfig = {
   output: "export",
   images: { unoptimized: true },

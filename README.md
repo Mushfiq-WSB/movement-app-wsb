@@ -1,30 +1,36 @@
-# Web Soft BD Task Report
+# Movement Register (Web Soft BD)
 
-Daily task report system for the Web Soft BD developer team. Mobile-first, installable on Android (PWA), frontend-only Next.js (static export) with Supabase for data.
+Mobile-first web app (installable PWA) that replaces the paper **Movement Register**.
+Staff record only the days they are **not** working normally in the office: Work From Home,
+Site / Project Visit, Meeting Visit, Holiday Work, Night Duty, etc., with place, purpose, times and remarks.
 
-## Features
-- One shared login: `task@wsb.net` / `wsb2211` (set in `lib/auth.ts`)
-- Pick developer, date and status: Office, Work From Home, Visit, Late Office, Half Day, Leave
-- Task list, reason (Leave / WFH / Late Office / Half Day), and a "worked late / late-night meeting" note
-- One report per developer per day; submitting again updates it
-- Records page by month and developer, with edit and delete
-- **Download Excel**: Summary, All Entries (name-wise) and one sheet per developer. For the running month it stops at today (e.g. downloaded on 20 Dec gives 1-20 Dec).
-- Add / deactivate developers from the app
+## Roles
+| Role | Can do |
+|------|--------|
+| **Staff** | Add / edit / delete own entries, see own records, download own monthly Excel / PDF |
+| **Auditor** | Everything Staff can, plus see **all** staff entries and download them (Excel / PDF). Cannot edit others. |
+| **Admin** | Everything above, plus edit any entry, create accounts, change roles, reset passwords, deactivate accounts, manage movement types |
 
-## Run locally
+Accounts are created by the admin with a **temporary email + password**. At first login each person must set
+their own name, designation, email and password.
+
+## Stack
+- Next.js 15 (static export, frontend only) + Supabase (Auth, Postgres with Row Level Security, one Edge Function)
+- Excel export: SheetJS. PDF: browser print ("Save as PDF"), A4 landscape register layout.
+- PWA: manifest + service worker + install prompt (Android / desktop Chrome; iPhone shows "Add to Home Screen" hint).
+
+## Supabase project
+`Movement-book-Online` (`mgktvmfviadmtmoetcmn`). URL and publishable key are in `lib/supabase.ts`
+(or set `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_KEY`).
+- `supabase/schema.sql` - tables, triggers and RLS (already applied)
+- `supabase/functions/admin-users/index.ts` - account management function (already deployed)
+
+## Run / deploy
 ```bash
 npm install
-npm run dev
+npm run dev      # local
+npm run build    # outputs ./out
 ```
-
-## Deploy
-- **Vercel**: import the repo, framework Next.js, no settings needed.
-- **Netlify**: import the repo; `netlify.toml` already sets build `npm run build`, publish `out`.
-
-Supabase URL and publishable key are in `lib/supabase.ts`; you can override them with the env vars `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_KEY`.
-
-## Database (Supabase project "wsb-task-planner")
-- `wsb_developers` (id, name, active)
-- `wsb_task_reports` (developer_name, report_date, status, tasks, reason, late_work, late_work_note), unique on developer + date
+Vercel: import the GitHub repo, framework **Next.js**, no settings needed.
 
 Made by Mushfiq Us Saleheen.

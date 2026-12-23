@@ -1,29 +1,82 @@
--- Schema already applied to Supabase (Supabase project wsb-task-planner, migration wsb_task_report_init). Kept here for reference.
-create table public.wsb_developers (
-  id bigint generated always as identity primary key,
-  name text not null unique,
-  active boolean not null default true,
-  created_at timestamptz not null default now()
-);
-create table public.wsb_task_reports (
-  id bigint generated always as identity primary key,
-  developer_name text not null,
-  report_date date not null,
-  status text not null check (status in ('Office','Work From Home','Visit','Late Office','Half Day','Leave')),
-  tasks text, reason text,
-  late_work boolean not null default false,
-  late_work_note text,
+-- Movement Register schema (already applied to Supabase project Movement-book-Online, migration movement_register_init)
+
+create table public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  email text, full_name text, designation text,
+  role text not null default 'staff' check (role in ('admin','auditor','staff')),
+  active boolean not null default false,
+  setup_done boolean not null default false,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  unique (developer_name, report_date)
+  updated_at timestamptz not null default now()
 );
-alter table public.wsb_developers enable row level security;
-alter table public.wsb_task_reports enable row level security;
-create policy "wsb dev read" on public.wsb_developers for select to anon, authenticated using (true);
-create policy "wsb dev insert" on public.wsb_developers for insert to anon, authenticated with check (true);
-create policy "wsb dev update" on public.wsb_developers for update to anon, authenticated using (true) with check (true);
-create policy "wsb rep read" on public.wsb_task_reports for select to anon, authenticated using (true);
-create policy "wsb rep insert" on public.wsb_task_reports for insert to anon, authenticated with check (true);
-create policy "wsb rep update" on public.wsb_task_reports for update to anon, authenticated using (true) with check (true);
-create policy "wsb rep delete" on public.wsb_task_reports for delete to anon, authenticated using (true);
-insert into public.wsb_developers (name) values ('Mushfiq'), ('Redwan'), ('Heemal'), ('Delwar');
+create table public.movement_types (
+  id bigint generated always as identity primary key,
+  name text not null unique, active boolean not null default true, sort int not null default 0
+);
+create table public.movements (
+  id bigint generated always as identity primary key,
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  movement_date date not null, movement_type text not null,
+  place text, purpose text not null, out_time time, return_time time, remarks text,
+  full_name text, designation text,            -- snapshot from profile (trigger)
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+);
+create index movements_date_idx on public.movements (movement_date);
+create index movements_user_date_idx on public.movements (user_id, movement_date);
+
+insert into public.movement_types (name, sort) values
+  ('Work From Home',1),('Site / Project Visit',2),('Meeting Visit',3),('Holiday Work',4),
+  ('Night Duty / Extra Hours',5),('Late Arrival (Official)',6),('Official Tour',7),('Other',99);
+
+create or replace function public.my_role() returns text language sql stable security definer set search_path = ''
+as $$ select role from public.profiles where id = auth.uid() and active $$;
+
+-- auth user -> profile; only admin-created accounts (app_metadata.role) are active
+create or replace function public.handle_new_user() returns trigger language plpgsql security definer set search_path = ''
+as $$ begin
+  insert into public.profiles (id, email, role, active)
+  values (new.id, new.email, coalesce(nullif(new.raw_app_meta_data->>'role',''),'staff'), (new.raw_app_meta_data ? 'role'));
+  return new; end $$;
+create trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();
+
+-- non-admins cannot change role / active / email
+create or replace function public.protect_profile() returns trigger language plpgsql security definer set search_path = ''
+as $$ begin
+  if auth.uid() is not null and coalesce(public.my_role(),'') <> 'admin' then
+    new.role := old.role; new.active := old.active; new.email := old.email;
+  end if;
+  new.updated_at := now(); return new; end $$;
+create trigger profiles_protect before update on public.profiles for each row execute function public.protect_profile();
+
+create or replace function public.movement_fill() returns trigger language plpgsql security definer set search_path = ''
+as $$ begin
+  select p.full_name, p.designation into new.full_name, new.designation from public.profiles p where p.id = new.user_id;
+  new.updated_at := now(); return new; end $$;
+create trigger movements_fill before insert or update on public.movements for each row execute function public.movement_fill();
+
+alter table public.profiles enable row level security;
+alter table public.movement_types enable row level security;
+alter table public.movements enable row level security;
+
+create policy "profiles read" on public.profiles for select to authenticated
+  using (id = auth.uid() or public.my_role() in ('admin','auditor'));
+create policy "profiles update" on public.profiles for update to authenticated
+  using (id = auth.uid() or public.my_role() = 'admin') with check (id = auth.uid() or public.my_role() = 'admin');
+create policy "types read" on public.movement_types for select to authenticated using (true);
+create policy "types admin insert" on public.movement_types for insert to authenticated with check (public.my_role() = 'admin');
+create policy "types admin update" on public.movement_types for update to authenticated
+  using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
+create policy "movements read" on public.movements for select to authenticated
+  using (user_id = auth.uid() or public.my_role() in ('admin','auditor'));
+create policy "movements insert own" on public.movements for insert to authenticated
+  with check (user_id = auth.uid() and public.my_role() is not null);
+create policy "movements update" on public.movements for update to authenticated
+  using ((user_id = auth.uid() and public.my_role() is not null) or public.my_role() = 'admin')
+  with check ((user_id = auth.uid() and public.my_role() is not null) or public.my_role() = 'admin');
+create policy "movements delete" on public.movements for delete to authenticated
+  using ((user_id = auth.uid() and public.my_role() is not null) or public.my_role() = 'admin');
+
+revoke all on public.profiles, public.movement_types, public.movements from anon;
+grant select, update on public.profiles to authenticated;
+grant select, insert, update on public.movement_types to authenticated;
+grant select, insert, update, delete on public.movements to authenticated;

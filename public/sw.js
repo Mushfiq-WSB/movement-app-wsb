@@ -1,6 +1,5 @@
-// Minimal service worker: makes the app installable on Android and caches the app shell.
-// Supabase data is always fetched live (never cached).
-const CACHE = "wsb-task-v1";
+// Makes the app installable and caches the app shell. Supabase data is never cached.
+const CACHE = "wsb-movement-v2";
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/manifest.webmanifest", "/icon-192.png"])));
   self.skipWaiting();
@@ -12,7 +11,6 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
-  // Network first, fall back to cache when offline
   e.respondWith(
     fetch(e.request)
       .then((res) => {
