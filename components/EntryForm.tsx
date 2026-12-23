@@ -22,9 +22,6 @@ export default function EntryForm({
   const [type, setType] = useState(editing?.movement_type || "");
   const [place, setPlace] = useState(editing?.place || "");
   const [purpose, setPurpose] = useState(editing?.purpose || "");
-  const [outTime, setOutTime] = useState(editing?.out_time?.slice(0, 5) || "");
-  const [returnTime, setReturnTime] = useState(editing?.return_time?.slice(0, 5) || "");
-  const [remarks, setRemarks] = useState(editing?.remarks || "");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -42,9 +39,6 @@ export default function EntryForm({
       movement_type: type,
       place: place.trim() || null,
       purpose: purpose.trim(),
-      out_time: outTime || null,
-      return_time: returnTime || null,
-      remarks: remarks.trim() || null,
     };
     setBusy(true);
     const { error } = editing
@@ -54,7 +48,7 @@ export default function EntryForm({
     if (error) return setMsg({ ok: false, text: error.message });
     if (editing) return onDone(true);
     setMsg({ ok: true, text: `Saved: ${type}, ${prettyDate(date)}` });
-    setPlace(""); setPurpose(""); setOutTime(""); setReturnTime(""); setRemarks("");
+    setPlace(""); setPurpose("");
   }
 
   return (
@@ -89,22 +83,7 @@ export default function EntryForm({
 
         <label className="f">Purpose <span className="req">*</span></label>
         <textarea className="input" value={purpose} onChange={(e) => setPurpose(e.target.value)}
-          placeholder="e.g. Tender support / Client meeting about FFWC website / Night deployment" />
-
-        <div className="row">
-          <div>
-            <label className="f">Leaving time</label>
-            <input className="input" type="time" value={outTime} onChange={(e) => setOutTime(e.target.value)} />
-          </div>
-          <div>
-            <label className="f">Return time</label>
-            <input className="input" type="time" value={returnTime} onChange={(e) => setReturnTime(e.target.value)} />
-          </div>
-        </div>
-
-        <label className="f">Remarks</label>
-        <textarea className="input" value={remarks} onChange={(e) => setRemarks(e.target.value)}
-          placeholder="e.g. Full day and extra duty, left office 8:30 PM" />
+          placeholder="e.g. Tender support / Client meeting about FFWC website / Full day and extra duty" />
 
         {msg && <div className={`msg ${msg.ok ? "ok" : "err"}`}>{msg.text}</div>}
         <div className="btnrow">

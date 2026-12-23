@@ -17,7 +17,8 @@ create table public.movements (
   id bigint generated always as identity primary key,
   user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
   movement_date date not null, movement_type text not null,
-  place text, purpose text not null, out_time time, return_time time, remarks text,
+  place text, purpose text not null,
+  out_time time, return_time time, remarks text,  -- not used by the app any more
   full_name text, designation text,            -- snapshot from profile (trigger)
   created_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );
@@ -26,7 +27,7 @@ create index movements_user_date_idx on public.movements (user_id, movement_date
 
 insert into public.movement_types (name, sort) values
   ('Work From Home',1),('Site / Project Visit',2),('Meeting Visit',3),('Holiday Work',4),
-  ('Night Duty / Extra Hours',5),('Late Arrival (Official)',6),('Official Tour',7),('Other',99);
+  ('Half Day',5),('Night Duty / Extra Hours',5),('Late Arrival (Official)',6),('Official Tour',7),('Other',99);
 
 create or replace function public.my_role() returns text language sql stable security definer set search_path = ''
 as $$ select role from public.profiles where id = auth.uid() and active $$;

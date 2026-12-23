@@ -2,7 +2,7 @@
 
 Mobile-first web app (installable PWA) that replaces the paper **Movement Register**.
 Staff record only the days they are **not** working normally in the office: Work From Home,
-Site / Project Visit, Meeting Visit, Holiday Work, Night Duty, etc., with place, purpose, times and remarks.
+Site / Project Visit, Meeting Visit, Holiday Work, Half Day, Night Duty, etc., with place and purpose.
 
 ## Roles
 | Role | Can do |

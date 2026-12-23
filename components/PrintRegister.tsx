@@ -3,7 +3,7 @@
 import { createPortal } from "react-dom";
 import { useEffect, useState } from "react";
 import type { Movement } from "@/lib/supabase";
-import { monthLabel, shortDate, weekday, prettyTime } from "@/lib/dates";
+import { monthLabel, shortDate, weekday } from "@/lib/dates";
 
 /** Hidden on screen; becomes the page when the user prints / saves as PDF. One page group per person. */
 export default function PrintRegister({ month, rows }: { month: string; rows: Movement[] }) {
@@ -11,7 +11,7 @@ export default function PrintRegister({ month, rows }: { month: string; rows: Mo
   useEffect(() => setMounted(true), []);
   if (!mounted) return null;
 
-  const sorted = [...rows].sort((a, b) => a.movement_date.localeCompare(b.movement_date) || (a.out_time || "").localeCompare(b.out_time || ""));
+  const sorted = [...rows].sort((a, b) => a.movement_date.localeCompare(b.movement_date) || a.created_at.localeCompare(b.created_at));
   const people = Array.from(new Set(sorted.map((r) => r.user_id)));
   const generated = new Date().toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
 
@@ -37,13 +37,10 @@ export default function PrintRegister({ month, rows }: { month: string; rows: Mo
                 <tr>
                   <th style={{ width: 22 }}>SL</th>
                   <th style={{ width: 62 }}>Date</th>
-                  <th style={{ width: 90 }}>Type</th>
-                  <th style={{ width: 100 }}>Place</th>
+                  <th style={{ width: 120 }}>Type</th>
+                  <th style={{ width: 150 }}>Place</th>
                   <th>Purpose</th>
-                  <th style={{ width: 60 }}>Out</th>
-                  <th style={{ width: 60 }}>Return</th>
-                  <th style={{ width: 130 }}>Remarks</th>
-                  <th style={{ width: 70 }}>Signature</th>
+                  <th style={{ width: 90 }}>Signature</th>
                 </tr>
               </thead>
               <tbody>
@@ -54,9 +51,6 @@ export default function PrintRegister({ month, rows }: { month: string; rows: Mo
                     <td>{r.movement_type}</td>
                     <td>{r.place}</td>
                     <td>{r.purpose}</td>
-                    <td>{prettyTime(r.out_time)}</td>
-                    <td>{prettyTime(r.return_time)}</td>
-                    <td>{r.remarks}</td>
                     <td></td>
                   </tr>
                 ))}

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase, type Profile, type Movement } from "@/lib/supabase";
-import { monthRange, thisMonth, prettyDate, monthLabel, prettyTime, weekday } from "@/lib/dates";
+import { monthRange, thisMonth, prettyDate, monthLabel, weekday } from "@/lib/dates";
 import { downloadMonthlyExcel } from "@/lib/excel";
 import PrintRegister from "./PrintRegister";
 
@@ -117,8 +117,6 @@ export default function Records({
                 <div className="text">{r.purpose}</div>
                 <div className="meta">
                   {mode === "all" && r.place && <span>📍 {r.place}</span>}
-                  {(r.out_time || r.return_time) && <span>🕘 {prettyTime(r.out_time) || "?"} → {prettyTime(r.return_time) || "?"}</span>}
-                  {r.remarks && <span>📝 {r.remarks}</span>}
                 </div>
                 {canChange(r) && (
                   <div className="actions">

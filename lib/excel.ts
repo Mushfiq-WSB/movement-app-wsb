@@ -1,6 +1,6 @@
 import * as XLSX from "xlsx";
 import type { Movement } from "./supabase";
-import { monthRange, prettyTime, weekday } from "./dates";
+import { monthRange, weekday } from "./dates";
 
 const sheetName = (s: string) => s.replace(/[\\/?*\[\]:]/g, "").slice(0, 31) || "Sheet";
 
@@ -13,12 +13,9 @@ function registerRows(rows: Movement[]) {
     Type: r.movement_type,
     Place: r.place || "",
     Purpose: r.purpose,
-    "Out Time": prettyTime(r.out_time),
-    "Return Time": prettyTime(r.return_time),
-    Remarks: r.remarks || "",
   }));
 }
-const COLS = [{ wch: 11 }, { wch: 6 }, { wch: 22 }, { wch: 20 }, { wch: 22 }, { wch: 22 }, { wch: 40 }, { wch: 10 }, { wch: 11 }, { wch: 36 }];
+const COLS = [{ wch: 11 }, { wch: 6 }, { wch: 22 }, { wch: 20 }, { wch: 22 }, { wch: 26 }, { wch: 50 }];
 
 /**
  * Monthly movement report. One person: Register + Summary.
