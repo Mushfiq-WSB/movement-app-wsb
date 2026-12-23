@@ -81,3 +81,12 @@ revoke all on public.profiles, public.movement_types, public.movements from anon
 grant select, update on public.profiles to authenticated;
 grant select, insert, update on public.movement_types to authenticated;
 grant select, insert, update, delete on public.movements to authenticated;
+
+-- ===== Migration owner_privacy (applied) =====
+-- The owner account (Mushfiq): other admins/auditors only see its name and designation, and cannot change it.
+alter table public.profiles add column is_owner boolean not null default false;
+revoke select, update on public.profiles from authenticated;
+grant select (id, full_name, designation, active, setup_done, created_at, is_owner) on public.profiles to authenticated;
+grant update (full_name, designation, setup_done) on public.profiles to authenticated;
+-- my_profile(): own full row. directory(): people list for admin/auditor with the owner's email and role hidden.
+-- protect_profile trigger: only the owner can change the owner's row; is_owner cannot be changed through the API.

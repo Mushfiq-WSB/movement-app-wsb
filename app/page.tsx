@@ -23,7 +23,7 @@ export default function Home() {
 
   const loadProfile = useCallback(async (s: Session | null) => {
     if (!s) { setProfile(null); setLoading(false); return; }
-    const { data, error } = await supabase.from("profiles").select("*").eq("id", s.user.id).maybeSingle();
+    const { data, error } = await supabase.rpc("my_profile").maybeSingle();
     if (error) setProblem(error.message);
     setProfile((data as Profile) || null);
     setLoading(false);

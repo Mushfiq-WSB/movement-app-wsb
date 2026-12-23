@@ -24,7 +24,7 @@ export default function Users({ me }: { me: Profile }) {
   const [newType, setNewType] = useState("");
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from("profiles").select("*").order("created_at");
+    const { data } = await supabase.rpc("directory");
     setUsers((data as Profile[]) || []);
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -115,7 +115,12 @@ export default function Users({ me }: { me: Profile }) {
 
       <div className="card">
         <h2>Accounts ({users.length})</h2>
-        {users.map((u) => (
+        {users.map((u) => u.is_owner && u.id !== me.id ? (
+          <div className="user" key={u.id}>
+            <b>{u.full_name}</b>
+            <div className="muted">{u.designation}</div>
+          </div>
+        ) : (
           <div className={`user ${u.active ? "" : "off"}`} key={u.id}>
             <div className="top">
               <div>

@@ -20,6 +20,7 @@ export type Profile = {
   active: boolean;
   setup_done: boolean;
   created_at?: string;
+  is_owner?: boolean;
 };
 
 export type Movement = {

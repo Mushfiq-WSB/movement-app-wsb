@@ -67,6 +67,10 @@ Deno.serve(async (req) => {
     const userId = String(body.user_id || "");
     if (!userId) return json({ error: "user_id missing" }, 400);
 
+    // The owner account can only be changed by the owner
+    const { data: targetRow } = await admin.from("profiles").select("is_owner").eq("id", userId).single();
+    if (targetRow?.is_owner && userId !== caller.id) return json({ error: "This account is protected" }, 403);
+
     if (action === "reset_password") {
       const password = String(body.password || "");
       if (password.length < 6) return json({ error: "Temporary password must be at least 6 characters" }, 400);

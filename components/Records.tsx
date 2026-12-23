@@ -21,7 +21,7 @@ export default function Records({
 
   useEffect(() => {
     if (mode !== "all") return;
-    supabase.from("profiles").select("*").order("full_name").then(({ data }) => setPeople((data as Profile[]) || []));
+    supabase.rpc("directory").then(({ data }) => setPeople((data as Profile[]) || []));
   }, [mode]);
 
   const load = useCallback(async () => {

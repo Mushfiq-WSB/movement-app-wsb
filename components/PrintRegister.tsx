@@ -29,7 +29,7 @@ export default function PrintRegister({ month, rows }: { month: string; rows: Mo
               <h1>Web Soft BD</h1>
               <h2>MOVEMENT REGISTER</h2>
               <p>
-                <b>{last.full_name}</b> · {last.designation} · {monthLabel(month)} · {mine.length} entr{mine.length === 1 ? "y" : "ies"}
+                <b>{last.full_name}</b> · {last.designation} · {monthLabel(month)}
               </p>
             </div>
             <table>
@@ -61,7 +61,7 @@ export default function PrintRegister({ month, rows }: { month: string; rows: Mo
               <span>Checked by</span>
               <span>Approved by</span>
             </div>
-            <p style={{ fontSize: 9, color: "#555", marginTop: 8 }}>Generated {generated} · Web Soft BD Movement Register</p>
+            <p style={{ fontSize: 9, color: "#000", marginTop: 8 }}>Generated {generated} · Web Soft BD Movement Register</p>
           </section>
         );
       })}
